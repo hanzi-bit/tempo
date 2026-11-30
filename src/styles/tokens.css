@@ -1,0 +1,51 @@
+:root {
+  color-scheme: dark;
+
+  /* Surfaces: forest, charcoal, graphite */
+  --bg: #0b1310;
+  --bg-deep: #0d1210;
+  --surface: #111a15;
+  --surface-2: #16211b;
+  --surface-3: #1b2821;
+  --line: #23322b;
+  --line-strong: #32463b;
+
+  /* Warm ivory typography */
+  --ivory: #ede6d5;
+  --ivory-dim: #d6cfbe;
+  --muted: #98a69c;
+  --sage: #8fa396;
+  --sage-dim: #6f8478;
+
+  /* Restrained antique gold */
+  --gold: #c2a268;
+  --gold-hi: #dbc38e;
+  --gold-dim: #8c7448;
+
+  --danger: #d07a6b;
+  --danger-dim: #7c4038;
+  --success: #8fae96;
+
+  --board-light: #e8dec6;
+  --board-dark: #4f6b58;
+  --board-frame: #080f0c;
+
+  --font-ui: 'Manrope Variable', 'Manrope', system-ui, -apple-system, sans-serif;
+  --font-display: 'Newsreader Variable', 'Newsreader', Georgia, serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+
+  --radius-sm: 9px;
+  --radius: 14px;
+  --radius-lg: 20px;
+
+  --tap: 48px;
+  --topbar-h: calc(56px + env(safe-area-inset-top));
+  --nav-h: 64px;
+
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+
+  --shadow-sheet: 0 -18px 60px rgba(0, 0, 0, 0.5);
+}
