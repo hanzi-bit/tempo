@@ -10,6 +10,7 @@ const Drill = lazy(() => import('./screens/Drill'))
 const Openings = lazy(() => import('./screens/Openings'))
 const You = lazy(() => import('./screens/You'))
 const Accounts = lazy(() => import('./screens/Accounts'))
+const Settings = lazy(() => import('./screens/Settings'))
 
 function ScreenFallback() {
   return (
@@ -89,6 +90,14 @@ export default function App() {
           element={
             <Suspense fallback={<ScreenFallback />}>
               <Accounts />
+            </Suspense>
+          }
+        />
+        <Route
+          path="you/settings"
+          element={
+            <Suspense fallback={<ScreenFallback />}>
+              <Settings />
             </Suspense>
           }
         />

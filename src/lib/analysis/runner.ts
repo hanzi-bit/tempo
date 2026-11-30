@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { db, type GameRow, type MomentRow } from '../../db/db'
+import { db, getSetting, type GameRow, type MomentRow } from '../../db/db'
 import { engine } from '../engine/stockfish'
 import {
   classify,
@@ -18,7 +18,6 @@ import {
  * to train on.
  */
 
-const SCAN_DEPTH = 8
 const SCAN_MOVETIME = 280
 const WRITE_EVERY = 4
 
@@ -304,6 +303,10 @@ class AnalysisRunner {
       wakeLock = null
     }
 
+    const scanDepthSetting = await getSetting<number>('scanDepth')
+    const scanDepth =
+      typeof scanDepthSetting === 'number' ? scanDepthSetting : 8
+
     const evals = new Int16Array(built.fens.length)
     evals.fill(UNKNOWN_CP)
     const bestMoves: string[] = new Array(built.fens.length).fill('')
@@ -317,7 +320,7 @@ class AnalysisRunner {
       )
       await db.analyses.put({
         gameId: game.id,
-        depth: SCAN_DEPTH,
+        depth: scanDepth,
         accuracyWhite: summary.white,
         accuracyBlack: summary.black,
         evals: evals.buffer,
@@ -357,7 +360,7 @@ class AnalysisRunner {
           evals[index] = chess.isCheckmate() ? terminalScore(fen, true) : 0
         } else {
           const result = await engine.search(fen, {
-            depth: SCAN_DEPTH,
+            depth: scanDepth,
             movetime: SCAN_MOVETIME,
             signal: this.controller.signal,
           })

@@ -405,6 +405,16 @@ export default function Accounts() {
         </div>
       </section>
 
+      <section className="section">
+        <div className="section__head">
+          <span className="label">Backup</span>
+          <span className="section__meta">JSON</span>
+        </div>
+        <Link to="/you/settings" className="btn btn--outline btn--block">
+          Open backup & settings
+        </Link>
+      </section>
+
       <div className="banner" style={{ marginTop: 16 }}>
         <ShieldCheck className="banner__icon" size={15} aria-hidden="true" />
         <span>

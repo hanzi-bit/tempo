@@ -608,6 +608,8 @@
 }
 
 .game-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 0 76px;
   width: 100%;
   min-height: 76px;
   display: flex;

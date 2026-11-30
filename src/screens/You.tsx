@@ -5,22 +5,37 @@ import {
   Database,
   KeyRound,
   Link2,
+  Settings as SettingsIcon,
   ShieldCheck,
   Sparkles,
   UserRound,
 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import type { ShellContext } from '../components/AppShell'
-import { db, storageEstimate } from '../db/db'
+import { db, deleteSetting, getSetting, setSetting, storageEstimate } from '../db/db'
+import { computeLedger, computeSkills } from '../lib/metrics'
 import { demoLedger, demoProfile, demoSkills } from '../data/demo'
 
 export default function You() {
   const { openCoach } = useOutletContext<ShellContext>()
   const [storage, setStorage] = useState('Browser')
+  const [coachKey, setCoachKey] = useState('')
+  const [coachModel, setCoachModel] = useState('openai/gpt-4o-mini')
+  const [coachSaving, setCoachSaving] = useState(false)
+  const [coachNotice, setCoachNotice] = useState<string | null>(null)
+  const [coachError, setCoachError] = useState<string | null>(null)
 
   const count = useLiveQuery(() => db.games.count(), [], 0)
   const settingRows = useLiveQuery(() => db.settings.toArray(), [], [])
+  const gameRows = useLiveQuery(
+    () => db.games.orderBy('playedAt').reverse().toArray(),
+    [],
+    [],
+  )
+  const analyses = useLiveQuery(() => db.analyses.toArray(), [], [])
+  const moments = useLiveQuery(() => db.moments.toArray(), [], [])
+  const cards = useLiveQuery(() => db.cards.toArray(), [], [])
   const lichess = settingRows.find((row) => row.key === 'lichessUsername')
     ?.value as string | undefined
   const chesscom = settingRows.find((row) => row.key === 'chesscomUsername')
@@ -33,9 +48,75 @@ export default function You() {
     void storageEstimate().then(setStorage)
   }, [])
 
+  useEffect(() => {
+    void (async () => {
+      const [k, m] = await Promise.all([
+        getSetting<string>('openrouterKey'),
+        getSetting<string>('openrouterModel'),
+      ])
+      if (k) setCoachKey(k)
+      if (m) setCoachModel(m)
+    })()
+  }, [])
+
+  const ledger = useMemo(() => {
+    const hasAnalyzed = (gameRows ?? []).some((game) =>
+      (analyses ?? []).some((a) => a.gameId === game.id),
+    )
+    if (!hasAnalyzed) return null
+    return computeLedger(gameRows ?? [], analyses ?? [])
+  }, [gameRows, analyses])
+
+  const skills = useMemo(() => {
+    const hasData =
+      (moments ?? []).length > 0 ||
+      (cards ?? []).length > 0 ||
+      (analyses ?? []).length > 0
+    if (!hasData) return null
+    return computeSkills(cards ?? [], moments ?? [], analyses ?? [])
+  }, [cards, moments, analyses])
+
+  const isSampleLedger = !ledger || ledger.length === 0
+  const displayLedger = ledger && ledger.length ? ledger : demoLedger
+  const isSampleSkills = !skills
+  const displaySkills = skills ?? demoSkills
+
   const name = lichess || chesscom || demoProfile.name
   const games = count || demoProfile.games
   const isLive = (count ?? 0) > 0
+
+  const hasCoachKey = coachKey.trim().length > 0
+
+  const saveCoach = async () => {
+    setCoachError(null)
+    setCoachNotice(null)
+    setCoachSaving(true)
+    try {
+      const trimmed = coachKey.trim()
+      if (trimmed) {
+        await setSetting('openrouterKey', trimmed)
+        await setSetting('openrouterModel', coachModel)
+        setCoachNotice('Coach key saved on this device.')
+      } else {
+        await deleteSetting('openrouterKey')
+        await deleteSetting('openrouterModel')
+        setCoachModel('openai/gpt-4o-mini')
+        setCoachNotice('Coach disabled.')
+      }
+    } catch (caught) {
+      setCoachError(caught instanceof Error ? caught.message : 'Could not save.')
+    } finally {
+      setCoachSaving(false)
+    }
+  }
+
+  const clearCoach = async () => {
+    setCoachKey('')
+    setCoachModel('openai/gpt-4o-mini')
+    await deleteSetting('openrouterKey')
+    await deleteSetting('openrouterModel')
+    setCoachNotice('Coach disabled.')
+  }
 
   const settings = [
     {
@@ -50,7 +131,7 @@ export default function You() {
       id: 'coach',
       label: 'Coach model',
       sub: 'OpenRouter key, stored on this device',
-      value: 'Off',
+      value: hasCoachKey ? 'On' : 'Off',
       Icon: KeyRound,
     },
     {
@@ -66,6 +147,14 @@ export default function You() {
       sub: 'Games, analysis and drills stay here',
       value: storage,
       Icon: Database,
+    },
+    {
+      id: 'settings',
+      label: 'Settings & backup',
+      sub: 'Scan depth, haptics, export and import',
+      value: 'Manage',
+      Icon: SettingsIcon,
+      to: '/you/settings',
     },
   ]
 
@@ -101,11 +190,11 @@ export default function You() {
         <div className="section__head">
           <span className="label">Improvement ledger</span>
           <span className="section__meta">
-            {isLive ? 'sample until analysis runs' : 'last 30 games'}
+            {isSampleLedger ? 'sample' : 'last 30 games'}
           </span>
         </div>
         <div className="ledger">
-          {demoLedger.map((metric) => (
+          {displayLedger.map((metric) => (
             <div className="ledger__cell" key={metric.label}>
               <div className="ledger__value">
                 {metric.value}
@@ -119,19 +208,27 @@ export default function You() {
             </div>
           ))}
         </div>
-        <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
-          Measured from your own games. Blunders and accuracy count all moves;
-          conversion only counts positions you were winning.
-        </p>
+        {isSampleLedger ? (
+          <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
+            Not enough analyzed games yet. Showing sample metrics until your scans finish.
+          </p>
+        ) : (
+          <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
+            Measured from your own games. Blunders and accuracy count all moves;
+            conversion only counts positions you were winning.
+          </p>
+        )}
       </section>
 
       <section className="section">
         <div className="section__head">
           <span className="label">Skill matrix</span>
-          <span className="section__meta">12 competencies</span>
+          <span className="section__meta">
+            {isSampleSkills ? 'sample' : '12 competencies'}
+          </span>
         </div>
         <div className="skills">
-          {demoSkills.map((skill) => (
+          {displaySkills.map((skill) => (
             <div className="skill" key={skill.name}>
               <span className="skill__name">
                 {skill.name}
@@ -151,10 +248,84 @@ export default function You() {
             </div>
           ))}
         </div>
-        <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
-          Ratings rise when a drill is solved without hints at roughly 80%
-          success. They fall slowly, so one bad session is just one session.
-        </p>
+        {isSampleSkills ? (
+          <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
+            Not enough drill or game data yet. Showing sample ratings until analysis and drills accumulate.
+          </p>
+        ) : (
+          <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
+            Ratings rise when a drill is solved without hints at roughly 80%
+            success. They fall slowly, so one bad session is just one session.
+          </p>
+        )}
+      </section>
+
+      <section className="section">
+        <div className="section__head">
+          <span className="label">Coach</span>
+          <span className="section__meta">OpenRouter</span>
+        </div>
+        <div className="card card--pad">
+          {coachNotice ? (
+            <div className="banner banner--good" role="status" style={{ marginBottom: 12 }}>
+              <span>{coachNotice}</span>
+            </div>
+          ) : null}
+          {coachError ? (
+            <div className="banner banner--danger" role="alert" style={{ marginBottom: 12 }}>
+              <span>{coachError}</span>
+            </div>
+          ) : null}
+          <label className="caption" style={{ display: 'block', marginBottom: 6 }}>
+            OpenRouter API key (stored on this device)
+          </label>
+          <input
+            className="input"
+            type="password"
+            value={coachKey}
+            onChange={(event) => setCoachKey(event.target.value)}
+            placeholder="sk-or-..."
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            aria-label="OpenRouter API key"
+            style={{ marginBottom: 10 }}
+          />
+          <label className="caption" style={{ display: 'block', marginBottom: 6 }}>
+            Model
+          </label>
+          <select
+            className="input"
+            value={coachModel}
+            onChange={(event) => setCoachModel(event.target.value)}
+            aria-label="Coach model"
+            style={{ marginBottom: 12 }}
+          >
+            <option value="openai/gpt-4o-mini">openai/gpt-4o-mini</option>
+            <option value="anthropic/claude-3.5-haiku">anthropic/claude-3.5-haiku</option>
+            <option value="openai/gpt-4o">openai/gpt-4o</option>
+            <option value="anthropic/claude-3.5-sonnet">anthropic/claude-3.5-sonnet</option>
+          </select>
+          <div className="row" style={{ gap: 8 }}>
+            <button
+              className="btn btn--gold grow"
+              onClick={() => void saveCoach()}
+              disabled={coachSaving}
+            >
+              {coachSaving ? 'Saving…' : 'Save'}
+            </button>
+            <button
+              className="btn btn--ghost"
+              onClick={() => void clearCoach()}
+              disabled={!hasCoachKey}
+            >
+              Clear
+            </button>
+          </div>
+          <p className="muted" style={{ marginTop: 10, fontSize: 11.5, lineHeight: 1.5 }}>
+            Key is stored locally and sent only to OpenRouter. Never logged.
+          </p>
+        </div>
       </section>
 
       <section className="section">

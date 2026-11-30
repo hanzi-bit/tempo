@@ -1,4 +1,5 @@
 import { winPercent } from '../eval'
+export { winPercent } from '../eval'
 
 export type MoveQuality =
   | 'best'

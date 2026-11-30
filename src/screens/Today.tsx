@@ -11,19 +11,21 @@ import {
   Zap,
   type LucideIcon,
 } from 'lucide-react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import type { ShellContext } from '../components/AppShell'
 import Sparkline from '../components/Sparkline'
 import { db } from '../db/db'
 import {
   demoFocus,
+  demoLedger,
   demoPlan,
   demoProfile,
   demoTrend,
   type PlanIcon,
 } from '../data/demo'
 import { relativeDate } from '../lib/format'
+import { computeLedger } from '../lib/metrics'
 
 const icons: Record<PlanIcon, LucideIcon> = {
   alert: TriangleAlert,
@@ -37,6 +39,12 @@ export default function Today() {
   const [done, setDone] = useState<Set<string>>(new Set())
   const [why, setWhy] = useState(false)
   const games = useLiveQuery(() => db.games.count(), [], 0)
+  const gameRows = useLiveQuery(
+    () => db.games.orderBy('playedAt').reverse().toArray(),
+    [],
+    [],
+  )
+  const analyses = useLiveQuery(() => db.analyses.toArray(), [], [])
   const newest = useLiveQuery(
     () => db.games.orderBy('playedAt').reverse().limit(1).toArray(),
     [],
@@ -44,6 +52,16 @@ export default function Today() {
   )
   const latest = newest?.[0]
   const hasLibrary = (games ?? 0) > 0
+
+  const ledger = useMemo(() => {
+    const hasAnalyzed = (gameRows ?? []).some((game) =>
+      (analyses ?? []).some((a) => a.gameId === game.id),
+    )
+    if (!hasAnalyzed) return null
+    return computeLedger(gameRows ?? [], analyses ?? [])
+  }, [gameRows, analyses])
+  const isSample = !ledger || ledger.length === 0
+  const displayLedger = ledger && ledger.length ? ledger : demoLedger
 
   const toggle = (id: string) => {
     setDone((current) => {
@@ -196,6 +214,37 @@ export default function Today() {
           </div>
           <Sparkline values={demoTrend} label="Blunders trending down" />
         </div>
+      </section>
+
+      <section className="section" aria-labelledby="ledger-title">
+        <div className="section__head">
+          <span className="label" id="ledger-title">
+            Improvement ledger
+          </span>
+          <span className="section__meta">
+            {isSample ? 'sample' : 'last 30 games'}
+          </span>
+        </div>
+        <div className="ledger">
+          {displayLedger.map((metric) => (
+            <div className="ledger__cell" key={metric.label}>
+              <div className="ledger__value">
+                {metric.value}
+                <span
+                  className={`ledger__delta${metric.worse ? ' is-worse' : ''}`}
+                >
+                  {metric.delta}
+                </span>
+              </div>
+              <div className="ledger__label">{metric.label}</div>
+            </div>
+          ))}
+        </div>
+        {isSample ? (
+          <p className="muted" style={{ marginTop: 9, fontSize: 11.5, lineHeight: 1.5 }}>
+            Not enough analyzed games yet. Showing sample metrics until your scans finish.
+          </p>
+        ) : null}
       </section>
 
       <button

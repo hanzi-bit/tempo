@@ -15,7 +15,7 @@ export default function AppShell() {
   const location = useLocation()
   const navigate = useNavigate()
   const engine = useRunner()
-  const [coach, setCoach] = useState({ open: false, topic: 'Profile' })
+  const [coach, setCoach] = useState({ open: false, topic: 'Profile', gameId: undefined as string | undefined })
 
   const path = location.pathname
   const isReview = path.startsWith('/games/')
@@ -33,7 +33,9 @@ export default function AppShell() {
             : path === '/openings'
               ? 'Openings'
               : 'Profile'
-      setCoach({ open: true, topic: topic ?? fallback })
+      const gameMatch = path.match(/^\/games\/(.+)$/)
+      const gameId = gameMatch ? decodeURIComponent(gameMatch[1]) : undefined
+      setCoach({ open: true, topic: topic ?? fallback, gameId })
     },
     [path],
   )
@@ -66,12 +68,17 @@ export default function AppShell() {
     title = 'Accounts'
     sub = 'Import & sync'
     back = true
+  } else if (path === '/you/settings') {
+    title = 'Settings'
+    sub = 'Engine & data'
+    back = true
   }
 
   const goBack = () => {
     if (isReview) navigate('/games')
     else if (isDrill) navigate('/train')
     else if (path === '/you/accounts') navigate('/you')
+  else if (path === '/you/settings') navigate('/you')
     else navigate(-1)
   }
 
@@ -101,6 +108,7 @@ export default function AppShell() {
       <CoachSheet
         open={coach.open}
         topic={coach.topic}
+        gameId={coach.gameId}
         onClose={() => setCoach((current) => ({ ...current, open: false }))}
       />
     </div>

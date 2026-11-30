@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import type { ShellContext } from '../components/AppShell'
 import Board from '../components/Board'
-import { db } from '../db/db'
+import { db, getSetting } from '../db/db'
 import { review, qualityFromResult } from '../lib/sr'
 
 function resolveMoment(ref: string): number | null {
@@ -108,11 +108,14 @@ export default function Drill() {
     const correct = normalized.length > 0 && normalized === target
     setResult(correct ? 'correct' : 'wrong')
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(correct ? 12 : [30, 40, 30])
-      } catch {
-        /* ignore */
-      }
+      void getSetting<boolean>('haptics').then((enabled) => {
+        if (enabled === false) return
+        try {
+          navigator.vibrate(correct ? 12 : [30, 40, 30])
+        } catch {
+          /* ignore */
+        }
+      })
     }
     const quality = qualityFromResult(correct, fast)
     const updated = review(card, quality)

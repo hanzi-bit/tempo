@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { Chessground } from 'chessground'
 import type { Api } from 'chessground/api'
 import type { Key } from 'chessground/types'
-import { useEffect, useMemo, useRef } from 'react'
+import { memo, useEffect, useMemo, useRef } from 'react'
 
 interface BoardProps {
   fen: string
@@ -14,7 +14,7 @@ interface BoardProps {
   label?: string
 }
 
-export default function Board({
+function Board({
   fen,
   orientation = 'white',
   viewOnly = false,
@@ -124,3 +124,5 @@ export default function Board({
 
   return <div className="board" ref={host} role="img" aria-label={label} />
 }
+
+export default memo(Board)

@@ -1,6 +1,7 @@
 import { winPercent } from '../lib/eval'
+import { memo } from 'react'
 
-export default function EvalBar({ cp }: { cp: number }) {
+function EvalBar({ cp }: { cp: number }) {
   const whiteShare = winPercent(cp)
 
   return (
@@ -10,3 +11,5 @@ export default function EvalBar({ cp }: { cp: number }) {
     </div>
   )
 }
+
+export default memo(EvalBar)

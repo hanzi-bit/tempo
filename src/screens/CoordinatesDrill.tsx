@@ -1,6 +1,7 @@
 import { ArrowRight, Grid3x3, RotateCcw } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { getSetting } from '../db/db'
 
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const
 const RANKS = [8, 7, 6, 5, 4, 3, 2, 1] as const
@@ -66,11 +67,14 @@ export default function CoordinatesDrill() {
     setWasRight(correct)
 
     if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
-      try {
-        navigator.vibrate(correct ? 12 : [30, 40, 30])
-      } catch {
-        /* ignore */
-      }
+      void getSetting<boolean>('haptics').then((enabled) => {
+        if (enabled === false) return
+        try {
+          navigator.vibrate(correct ? 12 : [30, 40, 30])
+        } catch {
+          /* ignore */
+        }
+      })
     }
 
     const nextRight = correct ? right + 1 : right
